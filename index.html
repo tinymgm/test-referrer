@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>TinyURL Referrer Tester</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; }
+    body { margin: 0; padding: 24px; background: #0b0c10; color: #e8e8e8; }
+    .card { max-width: 800px; margin: 0 auto; background: #15171c; border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    p { margin: 0 0 16px; color: #b8b8b8; }
+    input[type="url"] { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #2a2e36; background: #0f1116; color: #e8e8e8; }
+    .row { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-top: 16px;}
+    button, a.btn { display: inline-block; text-align: center; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a2e36; background: #1a1f29; color: #e8e8e8; text-decoration: none; cursor: pointer; }
+    button:hover, a.btn:hover { background: #232a36; }
+    .note { font-size: 13px; color: #9aa3af; margin-top: 14px; }
+    .links { margin-top: 16px; display: grid; gap: 8px; }
+    code { background: #0f1116; padding: 2px 6px; border-radius: 6px; border: 1px solid #2a2e36; }
+    footer { margin-top: 18px; font-size: 12px; color: #9aa3af; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>TinyURL Referrer Tester</h1>
+    <p>Paste a TinyURL (e.g., <code>https://tinyurl.com/abcd123</code>) and open it using different referrer policies to see what TinyURL analytics records from this page.</p>
+
+    <label for="tinyurl"><strong>TinyURL:</strong></label>
+    <input id="tinyurl" type="url" placeholder="https://tinyurl.com/your-alias" />
+
+    <div class="row">
+      <button id="open-default">Open (Browser Default)</button>
+      <button id="open-newtab">Open in New Tab (Default)</button>
+      <button id="open-origin">Open with referrerpolicy=&quot;origin&quot;</button>
+      <button id="open-no-ref">Open with referrerpolicy=&quot;no-referrer&quot;</button>
+      <button id="open-js-noreferrer">Open via JS (noopener,noreferrer)</button>
+    </div>
+
+    <div class="links" id="linkArea"></div>
+
+    <p class="note">
+      Notes:
+      <br>• Modern browsers default to <code>strict-origin-when-cross-origin</code>, so cross-site requests typically send only the <em>origin</em> (e.g., <code>https://username.github.io</code>), not the full page path.
+      <br>• Using <code>referrerpolicy="origin"</code> forces origin only; <code>no-referrer</code> sends nothing.
+      <br>• The JS “noopener,noreferrer” option also suppresses referrer.
+    </p>
+
+    <footer>
+      Tip: Commit this as <code>index.html</code> to a repo and enable GitHub Pages (Settings → Pages).
+    </footer>
+  </div>
+
+  <script>
+    const tiny = document.getElementById('tinyurl');
+    const area = document.getElementById('linkArea');
+
+    function validUrl(u) {
+      try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:'; }
+      catch { return false; }
+    }
+
+    function ensureUrl() {
+      const u = tiny.value.trim();
+      if (!validUrl(u)) { alert('Please enter a valid TinyURL (https://tinyurl.com/...)'); return null; }
+      return u;
+    }
+
+    function makeAnchor(href, text, referrerPolicy, targetBlank) {
+      const a = document.createElement('a');
+      a.href = href;
+      a.textContent = text;
+      a.className = 'btn';
+      if (referrerPolicy) a.referrerPolicy = referrerPolicy;
+      if (targetBlank) { a.target = '_blank'; a.rel = 'noopener'; }
+      return a;
+    }
+
+    function renderLinks(u) {
+      area.innerHTML = '';
+      area.appendChild(makeAnchor(u, 'Anchor: Default Policy', undefined, false));
+      area.appendChild(makeAnchor(u, 'Anchor: Open in New Tab (Default)', undefined, true));
+
+      const origin = makeAnchor(u, 'Anchor: referrerpolicy="origin"', 'origin', false);
+      area.appendChild(origin);
+
+      const noRef = makeAnchor(u, 'Anchor: referrerpolicy="no-referrer"', 'no-referrer', false);
+      area.appendChild(noRef);
+    }
+
+    document.getElementById('open-default').addEventListener('click', () => {
+      const u = ensureUrl(); if (!u) return;
+      renderLinks(u);
+      location.href = u;
+    });
+
+    document.getElementById('open-newtab').addEventListener('click', () => {
+      const u = ensureUrl(); if (!u) return;
+      renderLinks(u);
+      window.open(u, '_blank'); // default referrer policy
+    });
+
+    document.getElementById('open-origin').addEventListener('click', () => {
+      const u = ensureUrl(); if (!u) return;
+      renderLinks(u);
+      const a = document.createElement('a');
+      a.href = u;
+      a.referrerPolicy = 'origin';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    document.getElementById('open-no-ref').addEventListener('click', () => {
+      const u = ensureUrl(); if (!u) return;
+      renderLinks(u);
+      const a = document.createElement('a');
+      a.href = u;
+      a.referrerPolicy = 'no-referrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    document.getElementById('open-js-noreferrer').addEventListener('click', () => {
+      const u = ensureUrl(); if (!u) return;
+      renderLinks(u);
+      // noreferrer suppresses the Referer header; noopener for security
+      const w = window.open('', '_blank', 'noopener');
+      if (w) {
+        w.opener = null;
+        // Create a link with rel="noreferrer" inside the new tab and click it
+        w.document.write(`
+          <a id="go" href="${u.replace(/"/g, '&quot;')}" rel="noreferrer">Continue</a>
+          <script>document.getElementById('go').click();<\/script>
+        `);
+        w.document.close();
+      } else {
+        alert('Popup blocked. Allow popups for this test.');
+      }
+    });
+  </script>
+</body>
+</html>
